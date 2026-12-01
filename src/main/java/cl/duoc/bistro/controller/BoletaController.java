@@ -14,7 +14,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/boletas")
-@Tag(name = "4. Boletas & Órdenes", description = "Procesamiento de compras, descuento de stock y consulta de boletas")
+@Tag(name = "4. Boletas & Órdenes", description = "Checkout público sin cuenta con descuento de stock y gestión administrativa de boletas")
 public class BoletaController {
 
     private final BoletaService boletaService;
@@ -24,44 +24,38 @@ public class BoletaController {
     }
 
     @GetMapping
-    @Operation(summary = "Listar todas las boletas/órdenes", description = "Retorna el historial completo de órdenes con su detalle (Roles: ADMIN y VENDEDOR).")
+    @Operation(summary = "Listar todas las boletas/órdenes", description = "Retorna historial completo de pedidos (Requiere JWT Administrador).")
     public ResponseEntity<List<BoletaResponse>> listarTodas() {
         return ResponseEntity.ok(boletaService.listarTodas());
     }
 
-    @GetMapping("/mias")
-    @Operation(summary = "Listar mis compras", description = "Retorna las boletas del cliente autenticado (Requiere JWT).")
-    public ResponseEntity<List<BoletaResponse>> listarMias(Authentication auth) {
-        return ResponseEntity.ok(boletaService.listarPorUsuarioRut(auth.getName()));
-    }
-
     @GetMapping("/{id}")
-    @Operation(summary = "Obtener boleta por ID", description = "Retorna el detalle completo de una boleta (Roles: ADMIN y VENDEDOR).")
+    @Operation(summary = "Obtener boleta por ID", description = "Retorna detalle completo de una boleta (Requiere JWT Administrador).")
     public ResponseEntity<BoletaResponse> obtenerPorId(@PathVariable Long id) {
         return ResponseEntity.ok(boletaService.obtenerPorId(id));
     }
 
     @GetMapping("/codigo/{codigo}")
-    @Operation(summary = "Consultar boleta por código correlativo", description = "Permite visualizar la boleta emitida tras el checkout.")
+    @Operation(summary = "Consultar boleta por código correlativo", description = "Permite al comensal visualizar su boleta tras comprar sin requerir cuenta (Público).")
     public ResponseEntity<BoletaResponse> obtenerPorCodigo(@PathVariable String codigo) {
         return ResponseEntity.ok(boletaService.obtenerPorCodigo(codigo));
     }
 
     @PostMapping
-    @Operation(summary = "Crear nueva boleta (Checkout)", description = "Recalcula totales desde BD, valida y descuenta stock si es aprobada, y guarda boleta + detalles.")
+    @Operation(summary = "Crear nueva boleta (Checkout público)", description = "Recalcula totales desde BD, valida y descuenta stock si es aprobada, sin exigir registro al comensal.")
     public ResponseEntity<BoletaResponse> crear(@Valid @RequestBody BoletaRequest request, Authentication auth) {
         String rut = auth != null ? auth.getName() : null;
         return ResponseEntity.status(HttpStatus.CREATED).body(boletaService.crear(request, rut));
     }
 
     @PutMapping("/{id}/estado")
-    @Operation(summary = "Actualizar estado de boleta", description = "Permite modificar el estado de una orden (Solo ADMIN).")
+    @Operation(summary = "Actualizar estado de boleta", description = "Modifica el estado del pedido (Requiere JWT Administrador).")
     public ResponseEntity<BoletaResponse> actualizarEstado(@PathVariable Long id, @Valid @RequestBody EstadoBoletaRequest request) {
         return ResponseEntity.ok(boletaService.actualizarEstado(id, request.estado()));
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Eliminar boleta", description = "Elimina una orden del registro (Solo ADMIN).")
+    @Operation(summary = "Eliminar boleta", description = "Elimina una orden del registro (Requiere JWT Administrador).")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         boletaService.eliminar(id);
         return ResponseEntity.noContent().build();

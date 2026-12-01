@@ -19,7 +19,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("BISTRO Restaurante & Barra - API REST v1")
                         .version("1.0.0")
-                        .description("API REST Spring Boot para gestión gastronómica, ventas/boletas, reservas de mesas y autenticación JWT por roles (ADMIN, VENDEDOR, CLIENTE). Evaluación Parcial N° 3 - DSY1104 Duoc UC.")
+                        .description("API REST Spring Boot para Carta Digital pública (sin cuentas para comensales), reservas de mesas, pedidos/boletas y Dashboard Administrativo protegido con JWT.")
                         .contact(new Contact()
                                 .name("Renato Ramos")
                                 .email("renato.ramos@duocuc.cl")))
@@ -30,6 +30,6 @@ public class OpenApiConfig {
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("bearer")
                                 .bearerFormat("JWT")
-                                .description("Ingrese el token JWT obtenido en POST /api/v1/auth/login")));
+                                .description("Ingrese el token JWT obtenido en POST /api/v1/auth/login con la contraseña del administrador")));
     }
 }

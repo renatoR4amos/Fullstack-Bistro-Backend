@@ -41,14 +41,14 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        seedUsuarios();
+        seedAdministrador();
         Map<String, Categoria> cats = seedCategorias();
         seedProductos(cats);
         seedBoletaInicial();
         seedReservaInicial();
     }
 
-    private void seedUsuarios() {
+    private void seedAdministrador() {
         if (usuarioRepository.count() > 0) return;
 
         Usuario admin = new Usuario();
@@ -58,35 +58,11 @@ public class DataSeeder implements CommandLineRunner {
         admin.setPasswordHash(passwordEncoder.encode("admin123"));
         admin.setRol(Rol.ADMIN);
         admin.setTelefono("+56 9 8765 4321");
-        admin.setDireccion("Av. Providencia 1234");
+        admin.setDireccion("Av. Las Condes 12450");
         admin.setRegion("Región Metropolitana de Santiago");
-        admin.setComuna("Providencia");
+        admin.setComuna("Las Condes");
 
-        Usuario vendedor = new Usuario();
-        vendedor.setRut("11.111.111-1");
-        vendedor.setNombre("Vendedor Bistro");
-        vendedor.setCorreo("vendedor@bistro.cl");
-        vendedor.setPasswordHash(passwordEncoder.encode("bistro14"));
-        vendedor.setRol(Rol.VENDEDOR);
-        vendedor.setTelefono("+56 9 1111 2222");
-        vendedor.setDireccion("Sucursal Bistro Central");
-        vendedor.setRegion("Región Metropolitana de Santiago");
-        vendedor.setComuna("Santiago Centro");
-
-        Usuario cliente = new Usuario();
-        cliente.setRut("18.456.789-0");
-        cliente.setNombre("Pedro Hacker");
-        cliente.setCorreo("pedro.hacker20@example.com");
-        cliente.setPasswordHash(passwordEncoder.encode("cliente123"));
-        cliente.setRol(Rol.CLIENTE);
-        cliente.setTelefono("+56 9 9988 7766");
-        cliente.setDireccion("Los Crisantemos, Edificio Norte");
-        cliente.setDepartamento("Depto 603");
-        cliente.setRegion("Región Metropolitana de Santiago");
-        cliente.setComuna("Cerrillos");
-        cliente.setIndicaciones("El martes no estaremos en el depto, pero puede dejárselo con el conserje.");
-
-        usuarioRepository.saveAll(List.of(admin, vendedor, cliente));
+        usuarioRepository.save(admin);
     }
 
     private Map<String, Categoria> seedCategorias() {
@@ -158,27 +134,25 @@ public class DataSeeder implements CommandLineRunner {
     private void seedBoletaInicial() {
         if (boletaRepository.count() > 0) return;
 
-        Usuario cliente = usuarioRepository.findByRut("18.456.789-0").orElse(null);
         List<Producto> prods = productoRepository.findAll();
         if (prods.size() < 11) return;
 
-        Producto p1 = prods.get(0);  // Promo 50 Piezas Mixtas (14990)
-        Producto p11 = prods.get(10); // Limonada Menta Jengibre (3500)
-        Producto p9 = prods.get(8);   // Salchipapas Supremas (6990)
+        Producto p1 = prods.get(0);
+        Producto p11 = prods.get(10);
+        Producto p9 = prods.get(8);
 
         Boleta boleta = new Boleta();
         boleta.setCodigo("20240705");
         boleta.setFecha(LocalDateTime.now().minusDays(2));
         boleta.setClienteNombre("Pedro");
-        boleta.setClienteApellidos("Hacker");
-        boleta.setClienteCorreo("pedro.hacker20@example.com");
+        boleta.setClienteApellidos("Gómez");
+        boleta.setClienteCorreo("pedro.gomez@gmail.com");
         boleta.setDireccionCalle("Los Crisantemos, Edificio Norte");
         boleta.setDireccionDepto("Depto 603");
         boleta.setDireccionRegion("Región Metropolitana de Santiago");
-        boleta.setDireccionComuna("Cerrillos");
-        boleta.setDireccionIndicaciones("El martes no estaremos en el depto, pero puede dejárselo con el conserje.");
+        boleta.setDireccionComuna("Las Condes");
+        boleta.setDireccionIndicaciones("Dejar en conserjería si no contestan.");
         boleta.setEstado("Aprobado");
-        boleta.setUsuario(cliente);
 
         DetalleBoleta d1 = new DetalleBoleta();
         d1.setProducto(p1); d1.setProductoNombre(p1.getNombre()); d1.setProductoImagen(p1.getImagen());

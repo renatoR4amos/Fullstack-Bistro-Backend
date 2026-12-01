@@ -25,7 +25,7 @@ public class Usuario {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private Rol rol = Rol.CLIENTE;
+    private Rol rol = Rol.ADMIN;
 
     @Column(length = 40)
     private String telefono;

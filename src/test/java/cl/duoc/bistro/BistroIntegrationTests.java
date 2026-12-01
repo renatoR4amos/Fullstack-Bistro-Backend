@@ -27,13 +27,10 @@ class BistroIntegrationTests {
     @Autowired
     private ObjectMapper objectMapper;
 
-    private String loginAndGetToken(String identificador, String clave) throws Exception {
-        String body = """
-                {"identificador":"%s","clave":"%s"}
-                """.formatted(identificador, clave);
+    private String loginAdminAndGetToken() throws Exception {
         MvcResult res = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content("{\"clave\":\"admin123\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
@@ -55,8 +52,8 @@ class BistroIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT02 - Catálogo público de productos (13 platos) y categorías (6)")
-    void testCatalogoPublico() throws Exception {
+    @DisplayName("IT02 - Carta pública (13 platos y 6 categorías) sin requerir cuenta ni contraseña")
+    void testCartaPublicaSinLogin() throws Exception {
         mockMvc.perform(get("/api/v1/productos"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(13))));
@@ -67,17 +64,23 @@ class BistroIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT03 - Autenticación JWT, /me y renovación Refresh Token")
-    void testAuthJwtAndRefresh() throws Exception {
-        // Sin token -> 401
-        mockMvc.perform(get("/api/v1/auth/me"))
+    @DisplayName("IT03 - Acceso simple al Dashboard con contraseña + JWT (/login, /me, /refresh) y bloqueo 401")
+    void testAuthAdminJwtAndRefresh() throws Exception {
+        // Sin token -> 401 en endpoints del Dashboard
+        mockMvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/boletas")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/reservas")).andExpect(status().isUnauthorized());
+
+        // Clave erronea -> 401
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clave\":\"clave_mala\"}"))
                 .andExpect(status().isUnauthorized());
 
-        // Login correcto
-        String loginBody = "{\"identificador\":\"22.007.178-2\",\"clave\":\"admin123\"}";
+        // Clave correcta -> JWT ADMIN
         MvcResult res = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(loginBody))
+                        .content("{\"clave\":\"admin123\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.usuario.rol").value("ADMIN"))
                 .andReturn();
@@ -86,14 +89,10 @@ class BistroIntegrationTests {
         String access = json.get("accessToken").asText();
         String refresh = json.get("refreshToken").asText();
 
-        // Verificar /me con Bearer token
-        mockMvc.perform(get("/api/v1/auth/me")
-                        .header("Authorization", "Bearer " + access))
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + access))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.rut").value("22.007.178-2"))
                 .andExpect(jsonPath("$.rol").value("ADMIN"));
 
-        // Renovar token con /refresh
         mockMvc.perform(post("/api/v1/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"" + refresh + "\"}"))
@@ -102,50 +101,17 @@ class BistroIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT04 - RBAC Rol VENDEDOR: acceso permitido a productos y boletas, bloqueado en usuarios/CRUD")
-    void testRbacVendedor() throws Exception {
-        String tokenVendedor = loginAndGetToken("11.111.111-1", "bistro14");
-
-        // Permitido: ver productos y boletas
-        mockMvc.perform(get("/api/v1/productos").header("Authorization", "Bearer " + tokenVendedor))
-                .andExpect(status().isOk());
-        mockMvc.perform(get("/api/v1/boletas").header("Authorization", "Bearer " + tokenVendedor))
-                .andExpect(status().isOk());
-
-        // Bloqueado (403): ver usuarios, reservas globales o crear producto
-        mockMvc.perform(get("/api/v1/usuarios").header("Authorization", "Bearer " + tokenVendedor))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/v1/reservas").header("Authorization", "Bearer " + tokenVendedor))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/v1/productos")
-                        .header("Authorization", "Bearer " + tokenVendedor)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nombre\":\"Intento\",\"precio\":5000,\"categoria\":\"Entradas\"}"))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    @DisplayName("IT05 - RBAC Rol CLIENTE: bloqueado en endpoints administrativos, permitido en tienda y checkout")
-    void testRbacClienteYCheckout() throws Exception {
-        String tokenCliente = loginAndGetToken("18.456.789-0", "cliente123");
-
-        // Bloqueado en admin
-        mockMvc.perform(get("/api/v1/boletas").header("Authorization", "Bearer " + tokenCliente))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/v1/usuarios").header("Authorization", "Bearer " + tokenCliente))
-                .andExpect(status().isForbidden());
-
-        // Checkout crea boleta y descuenta stock
+    @DisplayName("IT04 - Pedido (Checkout) público sin login con cálculo en servidor y descuento de stock")
+    void testCheckoutPublico() throws Exception {
         String boletaPayload = """
                 {
-                  "cliente": {"nombre":"Pedro","apellidos":"Hacker","correo":"pedro.hacker20@example.com"},
-                  "direccion": {"calle":"Av. Prueba 100","departamento":"201","region":"RM","comuna":"Cerrillos","indicaciones":"Timbre"},
+                  "cliente": {"nombre":"Juan","apellidos":"Pérez","correo":"juan@gmail.com"},
+                  "direccion": {"calle":"Av. Prueba 100","departamento":"201","region":"RM","comuna":"Las Condes","indicaciones":"Timbre"},
                   "items": [{"id": 1, "cantidad": 1}],
                   "estado": "Aprobado"
                 }
                 """;
         mockMvc.perform(post("/api/v1/boletas")
-                        .header("Authorization", "Bearer " + tokenCliente)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(boletaPayload))
                 .andExpect(status().isCreated())
@@ -154,36 +120,36 @@ class BistroIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT06 - CRUD completo de Productos por ADMIN")
+    @DisplayName("IT05 - CRUD completo de Productos protegido por JWT ADMIN")
     void testCrudProductosAdmin() throws Exception {
-        String tokenAdmin = loginAndGetToken("22.007.178-2", "admin123");
+        String tokenAdmin = loginAdminAndGetToken();
 
-        // Crear
+        // Bloqueado sin token -> 401
+        mockMvc.perform(post("/api/v1/productos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Sin Permiso\",\"precio\":5000,\"categoria\":\"Entradas\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // Crear con JWT ADMIN
         String nuevoProd = """
-                {"nombre":"Roll Test Integracion","precio":9500,"precioOferta":8500,"enOferta":true,"categoria":"Entradas","desc":"Test","stock":12,"stockCritico":3}
+                {"nombre":"Roll Test Bistro","precio":9500,"precioOferta":8500,"enOferta":true,"categoria":"Entradas","desc":"Test","stock":12,"stockCritico":3}
                 """;
         MvcResult created = mockMvc.perform(post("/api/v1/productos")
                         .header("Authorization", "Bearer " + tokenAdmin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(nuevoProd))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.nombre").value("Roll Test Integracion"))
                 .andReturn();
 
         long id = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
 
-        // Actualizar
-        String editProd = """
-                {"nombre":"Roll Test Editado","precio":9900,"enOferta":false,"categoria":"Entradas","desc":"Editado","stock":15,"stockCritico":3}
-                """;
         mockMvc.perform(put("/api/v1/productos/" + id)
                         .header("Authorization", "Bearer " + tokenAdmin)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(editProd))
+                        .content("{\"nombre\":\"Roll Editado\",\"precio\":9900,\"enOferta\":false,\"categoria\":\"Entradas\",\"desc\":\"Editado\",\"stock\":15,\"stockCritico\":3}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.nombre").value("Roll Test Editado"));
+                .andExpect(jsonPath("$.nombre").value("Roll Editado"));
 
-        // Reponer stock
         mockMvc.perform(patch("/api/v1/productos/" + id + "/reponer")
                         .header("Authorization", "Bearer " + tokenAdmin)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -191,17 +157,16 @@ class BistroIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stock").value(25));
 
-        // Eliminar
         mockMvc.perform(delete("/api/v1/productos/" + id)
                         .header("Authorization", "Bearer " + tokenAdmin))
                 .andExpect(status().isNoContent());
     }
 
     @Test
-    @DisplayName("IT07 - Flujo completo de Reserva pública (Crear, Consultar por código y Cancelar)")
+    @DisplayName("IT06 - Reserva de mesa pública sin cuenta (Crear, Consultar y Cancelar por código)")
     void testReservaPublica() throws Exception {
         String reservaBody = """
-                {"nombre":"Sofía Test","correo":"sofia@gmail.com","telefono":"+56912345678","personas":3,"fecha":"2026-12-10","hora":"21:30","preorden":[],"totalPreorden":0}
+                {"nombre":"Sofía Comensal","correo":"sofia@gmail.com","telefono":"+56912345678","personas":3,"fecha":"2026-12-10","hora":"21:30","preorden":[],"totalPreorden":0}
                 """;
         MvcResult created = mockMvc.perform(post("/api/v1/reservas")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -214,7 +179,7 @@ class BistroIntegrationTests {
 
         mockMvc.perform(get("/api/v1/reservas/codigo/" + codigo))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.nombre").value("Sofía Test"));
+                .andExpect(jsonPath("$.nombre").value("Sofía Comensal"));
 
         mockMvc.perform(delete("/api/v1/reservas/codigo/" + codigo))
                 .andExpect(status().isNoContent());

@@ -58,7 +58,7 @@ public class SecurityConfig {
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                     ApiErrorResponse err = new ApiErrorResponse(
                             Instant.now(), 401, "Unauthorized",
-                            "Token JWT ausente, inválido o expirado.",
+                            "Acceso administrativo requerido: token JWT ausente o inválido.",
                             request.getRequestURI(), null
                     );
                     objectMapper.writeValue(response.getOutputStream(), err);
@@ -68,7 +68,7 @@ public class SecurityConfig {
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                     ApiErrorResponse err = new ApiErrorResponse(
                             Instant.now(), 403, "Forbidden",
-                            "Acceso denegado: tu rol no tiene permisos para este recurso.",
+                            "Acceso denegado: se requiere permiso de Administrador.",
                             request.getRequestURI(), null
                     );
                     objectMapper.writeValue(response.getOutputStream(), err);
@@ -81,38 +81,27 @@ public class SecurityConfig {
                         "/api/v1/health", "/h2-console/**", "/error"
                 ).permitAll()
 
-                // Auth publicos
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/refresh").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
+                // Autenticacion del Dashboard (Login y Refresh publicos, /me requiere JWT)
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").hasRole("ADMIN")
 
-                // Productos: lectura publica, stock-critico y mutaciones solo ADMIN
+                // Carta Publica (cualquier comensal ve carta, ofertas y categorias sin cuenta)
                 .requestMatchers(HttpMethod.GET, "/api/v1/productos/stock-critico").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/productos", "/api/v1/productos/ofertas", "/api/v1/productos/{id}").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/productos/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/v1/productos/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.PATCH, "/api/v1/productos/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/v1/productos/**").hasRole("ADMIN")
-
-                // Categorias: lectura publica, mutaciones solo ADMIN
                 .requestMatchers(HttpMethod.GET, "/api/v1/categorias/**").permitAll()
-                .requestMatchers("/api/v1/categorias/**").hasRole("ADMIN")
 
-                // Boletas / Ordenes: checkout y consulta por codigo publico; historial propio autenticado; lista completa ADMIN y VENDEDOR; mutacion/borrado solo ADMIN
+                // Pedidos / Boletas y Reservas del comensal (sin obligar a crear cuenta)
                 .requestMatchers(HttpMethod.POST, "/api/v1/boletas").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/boletas/codigo/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/boletas/mias").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/v1/boletas", "/api/v1/boletas/{id}").hasAnyRole("ADMIN", "VENDEDOR")
-                .requestMatchers(HttpMethod.PUT, "/api/v1/boletas/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/v1/boletas/**").hasRole("ADMIN")
-
-                // Reservas: crear y consultar/cancelar por codigo publico; listado global y borrado por ID solo ADMIN
                 .requestMatchers(HttpMethod.POST, "/api/v1/reservas").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/reservas/codigo/**").permitAll()
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/reservas/codigo/**").permitAll()
-                .requestMatchers("/api/v1/reservas/**").hasRole("ADMIN")
 
-                // Usuarios: gestion exclusiva de ADMIN
-                .requestMatchers("/api/v1/usuarios/**").hasRole("ADMIN")
+                // Dashboard Administrativo (Todo CRUD, listado de ordenes, stock critico y directorio Gmail: solo ADMIN con JWT)
+                .requestMatchers("/api/v1/productos/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/categorias/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/boletas/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/reservas/**").hasRole("ADMIN")
 
                 .anyRequest().authenticated()
             )

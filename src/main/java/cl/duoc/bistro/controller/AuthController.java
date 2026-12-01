@@ -5,14 +5,13 @@ import cl.duoc.bistro.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/auth")
-@Tag(name = "1. Autenticación & JWT", description = "Login, registro de clientes, validación de sesión activa y renovación de tokens JWT")
+@Tag(name = "1. Autenticación Dashboard (JWT)", description = "Acceso administrativo simple por contraseña con emisión, validación y renovación de tokens JWT")
 public class AuthController {
 
     private final AuthService authService;
@@ -22,15 +21,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    @Operation(summary = "Iniciar sesión con RUT o correo", description = "Valida credenciales con BCrypt y retorna accessToken + refreshToken JWT junto al perfil y rol del usuario.")
+    @Operation(summary = "Ingresar al Dashboard Administrador", description = "Valida la contraseña administrativa con BCrypt y retorna accessToken + refreshToken JWT.")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
-    }
-
-    @PostMapping("/register")
-    @Operation(summary = "Registrar nuevo cliente", description = "Crea una cuenta con rol CLIENTE, encripta contraseña con BCrypt y emite tokens JWT.")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
     @PostMapping("/refresh")
@@ -40,7 +33,7 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    @Operation(summary = "Obtener perfil autenticado", description = "Verifica el token JWT actual y retorna el perfil real y rol desde la base de datos (persistencia segura ante F5).")
+    @Operation(summary = "Validar sesión JWT activa", description = "Verifica el token JWT actual contra el servidor para mantener la sesión del administrador tras recargas (F5).")
     public ResponseEntity<UsuarioDTO> me(Authentication authentication) {
         return ResponseEntity.ok(authService.getPerfilActual(authentication.getName()));
     }
