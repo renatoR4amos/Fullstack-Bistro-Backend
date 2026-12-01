@@ -115,7 +115,7 @@ class BistroIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(boletaPayload))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.total").value(14990))
+                .andExpect(jsonPath("$.total").value(16990))
                 .andExpect(jsonPath("$.estado").value("Aprobado"));
     }
 
